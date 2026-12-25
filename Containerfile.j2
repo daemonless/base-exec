@@ -9,9 +9,9 @@ FROM ghcr.io/daemonless/base-core:${BASE_VERSION} AS dsu-builder
 ARG DSU_VERSION
 ARG DSU_SHA256="96885ab9da553fc33cdfebbe5cfeb6fa7d2eed213fce5e7d76f00e6821dddbbc"
 
-RUN pkg update && pkg install -y \
+RUN pkg update && pkg upgrade -y && pkg install -y \
         FreeBSD-clang FreeBSD-clibs-dev FreeBSD-toolchain FreeBSD-bmake && \
-    pkg clean -ay && rm -rf /var/cache/pkg/* /var/db/pkg/repos/* && \
+    pkg clean -ay && rm -rf /var/cache/pkg/* /var/db/pkg/repos/* /var/db/pkg/repo-*.sqlite && \
     fetch -qo /tmp/dsu.tar.gz \
         "https://github.com/daemonless/dsu/archive/refs/tags/v${DSU_VERSION}.tar.gz" && \
     sha256 -q -c "${DSU_SHA256}" /tmp/dsu.tar.gz && \
@@ -40,8 +40,13 @@ LABEL org.opencontainers.image.title="{{ title }}" \
 COPY root/ /
 
 COPY --from=dsu-builder /tmp/dsu-*.pkg /tmp/
-RUN pkg add "/tmp/dsu-${DSU_VERSION}.pkg" && \
-    rm -f /tmp/dsu-*.pkg
+RUN pkg update && \
+    pkg upgrade -y && \
+    pkg add "/tmp/dsu-${DSU_VERSION}.pkg" && \
+    rm -f /tmp/dsu-*.pkg && \
+    pkg clean -ay && \
+    rm -rf /var/cache/pkg/* /var/db/pkg/repos/* /var/db/pkg/repo-*.sqlite \
+      /etc/hosts.pkgnew /etc/resolv.conf.pkgnew
 
 RUN mkdir -p /daemonless/init.d \
     /daemonless/custom.d \
