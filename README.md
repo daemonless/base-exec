@@ -26,7 +26,7 @@ FreeBSD base image for single-process containers: /init runs the setup, then exe
 | `15-latest` / `15.2-latest` / `pkg-latest` | **FreeBSD Latest**. Rolling package updates. | Staying current. |
 
 **Architectures:** amd64, aarch64
-**User:** `root` — the service process stays root by design, not dropped to `bsd`
+**User:** `bsd` (UID/GID via PUID/PGID, defaults to 1000:1000)
 **Base:** FreeBSD 15
 
 ---
