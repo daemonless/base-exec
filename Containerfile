@@ -5,29 +5,8 @@
 # --------------------------------------------------------------------------
 
 ARG BASE_VERSION=15-pkg
-ARG DSU_VERSION=0.1.1
-
-# Builder: dsu (https://github.com/daemonless/dsu): drops root to bsd for the
-# app and daemonless-cli. It binds setgroups@FBSD_1.0 itself, so it also runs on
-# FreeBSD 14 kernels; no CFLAGS patch needed. Built on every arch.
-FROM ghcr.io/daemonless/base-core:${BASE_VERSION} AS dsu-builder
-
-ARG DSU_VERSION
-ARG DSU_SHA256="96885ab9da553fc33cdfebbe5cfeb6fa7d2eed213fce5e7d76f00e6821dddbbc"
-
-RUN pkg update && pkg upgrade -y && pkg install -y \
-        FreeBSD-clang FreeBSD-clibs-dev FreeBSD-toolchain FreeBSD-bmake && \
-    pkg clean -ay && rm -rf /var/cache/pkg/* /var/db/pkg/repos/* /var/db/pkg/repo-*.sqlite && \
-    fetch -qo /tmp/dsu.tar.gz \
-        "https://github.com/daemonless/dsu/archive/refs/tags/v${DSU_VERSION}.tar.gz" && \
-    sha256 -q -c "${DSU_SHA256}" /tmp/dsu.tar.gz && \
-    mkdir /tmp/dsu && tar -xf /tmp/dsu.tar.gz -C /tmp/dsu --strip-components=1 && \
-    sh /tmp/dsu/pkg/build.sh /tmp
-
-# Production image
 FROM ghcr.io/daemonless/base-core:${BASE_VERSION}
 
-ARG DSU_VERSION
 ARG PACKAGES=""
 ARG VERSION=""
 ARG FREEBSD_ARCH=amd64
@@ -45,26 +24,17 @@ LABEL org.opencontainers.image.title="FreeBSD Base (exec)" \
 
 COPY root/ /
 
-COPY --from=dsu-builder /tmp/dsu-*.pkg /tmp/
-RUN pkg update && \
-    pkg upgrade -y && \
-    pkg add "/tmp/dsu-${DSU_VERSION}.pkg" && \
-    rm -f /tmp/dsu-*.pkg && \
-    pkg clean -ay && \
-    rm -rf /var/cache/pkg/* /var/db/pkg/repos/* /var/db/pkg/repo-*.sqlite \
-      /etc/hosts.pkgnew /etc/resolv.conf.pkgnew
-
 RUN mkdir -p /daemonless/init.d \
     /daemonless/custom.d \
     /usr/local/daemonless/bin
 
 # App CLIs an image declares (x-daemonless.cli) are wrapped here by
-# daemonless-cli, so podman exec runs them as bsd. Empty otherwise.
+# daemonless cli, so podman exec runs them as bsd. Empty otherwise.
 ENV PATH="/usr/local/daemonless/bin:${PATH}"
 
 # /init runs CMD as this user when started as root; root-only images set root.
 ENV DAEMONLESS_USER=bsd
 
-RUN chmod +x /init /healthz /daemonless/init.d/* /usr/local/bin/daemonless-cli
+RUN chmod +x /init /healthz /daemonless/init.d/*
 
 ENTRYPOINT ["/init"]
